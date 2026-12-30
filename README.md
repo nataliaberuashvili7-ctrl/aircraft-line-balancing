@@ -6,6 +6,12 @@ meets its takt time with as few stations as possible.
 **The data is synthetic.** The 24 tasks, durations and dependencies are invented
 for this project. They do not come from any manufacturer.
 
+## Why I made this
+
+I enjoy learning how big factories work and how their assembly lines are designed to run efficiently. My courses in Operations Research, Basics of Manufacturing Technologies, Process Modelling and Simulation, and Advanced Production System Design helped me understand how parts are made and assembled into one final product.
+
+What I noticed in the results is that optimisation does not always save a station. At a 28-hour takt time it needs 10 stations instead of 11, but at 24 hours both methods need 11.
+
 ## Result
 
 At a takt time of 32 hours, the optimised plan needs **8 stations instead of 9**,
