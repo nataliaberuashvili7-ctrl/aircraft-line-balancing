@@ -1,5 +1,7 @@
 # Aircraft assembly line balancing
 
+**[Live demo](https://nataliaberuashvili7-ctrl.github.io/aircraft-line-balancing/)**
+
 A Python model that assigns assembly tasks to stations so that an aircraft line
 meets its takt time with as few stations as possible.
 
