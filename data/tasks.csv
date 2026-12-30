@@ -1,0 +1,25 @@
+task,name,hours,predecessors
+T01,Position fuselage sections,6,
+T02,Join forward and centre fuselage,14,T01
+T03,Join centre and aft fuselage,13,T01
+T04,Inspect fuselage joints,5,T02;T03
+T05,Position wings,7,T04
+T06,Join left wing,15,T05
+T07,Join right wing,15,T05
+T08,Inspect wing joints,6,T06;T07
+T09,Install horizontal tail,9,T04
+T10,Install vertical tail,8,T04
+T11,Install main landing gear,11,T08
+T12,Install nose landing gear,6,T04
+T13,Route hydraulic lines,12,T08;T09;T10
+T14,Route electrical harnesses,16,T08
+T15,Install avionics,10,T14
+T16,Install flight control surfaces,11,T13
+T17,Install engine pylons,8,T08
+T18,Install engines,14,T17;T11
+T19,Install insulation and cabin lining,13,T14
+T20,Install seats and galleys,12,T19
+T21,Test hydraulic system,7,T16;T11;T12
+T22,Test electrical and avionics,9,T15;T18
+T23,Test flight controls,6,T21;T22
+T24,Final inspection,5,T20;T23
