@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aircraft assembly line balancing</title>
+<meta name="description" content="Compare a simple rule with an optimised plan for a synthetic aircraft assembly line at eight takt times.">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --band: #f4f5f6;
+  --ink: #191919;
+  --ink-2: #5c5c5c;
+  --line: #dedede;
+  --idle: #ececec;
+  --rule: #f47230;
+  --optimised: #257de0;
+  --link: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #191919;
+    --band: #222222;
+    --ink: #efefef;
+    --ink-2: #a8a8a8;
+    --line: #3a3a3a;
+    --idle: #303030;
+    --rule: #e76624;
+    --optimised: #338ced;
+    --link: #84b9f3;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.wrap { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.75rem, 1.3rem + 2.2vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+header.wrap { padding-top: 2.5rem; padding-bottom: 2rem; }
+.intro { max-width: 42rem; margin-top: 0.75rem; font-size: 1.125rem; }
+.synthetic { max-width: 42rem; margin-top: 0.75rem; color: var(--ink-2); }
+.synthetic strong { color: var(--ink); }
+.source { display: inline-block; margin-top: 0.5rem; padding: 0.5rem 0; }
+
+/* Explorer */
+.explorer { background: var(--band); padding: 2rem 0 2.5rem; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.hint { margin-top: 0.25rem; color: var(--ink-2); }
+.choices { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.5rem; max-width: 42rem; margin-top: 1rem; }
+.choices label { position: relative; }
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices span {
+  display: grid; place-items: center; min-height: 2.75rem;
+  background: var(--page); border: 1px solid var(--line); border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.choices input:hover + span { border-color: var(--ink-2); }
+.choices input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--page); font-weight: 600; }
+.choices input:focus-visible + span { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.verdict { max-width: 42rem; margin-top: 1.75rem; font-size: 1.25rem; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: baseline; }
+thead th { color: var(--ink-2); font-size: 0.875rem; line-height: 1.3; vertical-align: bottom; }
+.compare { max-width: 42rem; margin-top: 1rem; }
+.compare td { font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+.compare thead th { color: var(--ink); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.key { display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.4rem; border-radius: 2px; background: var(--c); }
+.is-rule { --c: var(--rule); }
+.is-optimised { --c: var(--optimised); }
+
+.chart-title { margin-top: 2.25rem; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 1.25rem; }
+.charts > * { min-width: 0; }
+.axis, .station { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 2.75rem; column-gap: 0.5rem; align-items: center; }
+.axis { margin-top: 0.5rem; color: var(--ink-2); font-size: 0.8125rem; }
+.axis b { font-weight: 400; }
+.axis span { grid-column: 2; display: flex; justify-content: space-between; }
+.stations { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.station {
+  width: 100%; height: 1.875rem; padding: 0; border: 0; border-radius: 4px;
+  background: none; color: var(--ink); font: inherit; font-size: 0.875rem; text-align: left;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.station:hover, .station.on { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.station > :first-child { color: var(--ink-2); padding-left: 0.25rem; }
+.bar { display: flex; height: 1.125rem; background: var(--idle); border-right: 1.5px dashed var(--ink-2); }
+.bar i { flex: none; background: var(--c); border-right: 2px solid var(--band); }
+.bar i:last-child { border-right: 0; border-radius: 0 4px 4px 0; }
+
+.tip {
+  position: absolute; z-index: 1; width: max-content; max-width: min(19rem, calc(100vw - 1.5rem));
+  padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--page); box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  font-size: 0.875rem; line-height: 1.4; pointer-events: none;
+}
+.tip ul { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.tip li { display: flex; justify-content: space-between; gap: 1rem; }
+.tip li span:last-child { white-space: nowrap; }
+
+details { margin-top: 1.5rem; }
+summary { padding: 0.5rem 0; color: var(--link); cursor: pointer; }
+details .charts { margin-top: 0.5rem; }
+details table { font-size: 0.875rem; }
+details caption { padding-bottom: 0.25rem; text-align: left; font-weight: 600; font-size: 1rem; }
+
+/* Text sections */
+section.text { padding-top: 3rem; }
+.text > p, .text > ul, .text > ol { max-width: 42rem; margin: 0.75rem 0 0; }
+.text ul, .text ol { padding-left: 1.25rem; }
+.text li + li { margin-top: 0.4rem; }
+.methods { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 1.25rem; }
+.methods p, .methods ol { margin: 0.4rem 0 0; }
+.formula { padding-left: 1rem; border-left: 2px solid var(--line); }
+.overview { max-width: 42rem; margin-top: 1rem; }
+.overview tr.on > * { font-weight: 700; background: var(--band); }
+.overview th[rowspan], .overview tbody th { padding-left: 0.5rem; }
+.overview tbody th { white-space: nowrap; }
+.overview .group { border-bottom: 0; padding-bottom: 0; color: var(--ink); font-weight: 600; }
+
+footer { margin-top: 3rem; padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--line); color: var(--ink-2); }
+
+@media (max-width: 44rem) {
+  header.wrap { padding-top: 1.75rem; padding-bottom: 1.5rem; }
+  th, td { padding-right: 0.5rem; }
+  .choices { grid-template-columns: repeat(4, 1fr); }
+  .charts, .methods { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  section.text { padding-top: 2.5rem; }
+}
+@media (forced-colors: active) {
+  .bar i, .key { forced-color-adjust: none; }
+  .choices input:checked + span { outline: 3px solid Highlight; }
+}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <h1>Aircraft assembly line balancing</h1>
+  <p class="intro">How few stations can build an aircraft on schedule? This project assigns 24 assembly tasks to stations in two ways, with a simple rule and with optimisation, and compares the results.</p>
+  <p class="synthetic"><strong>The data is synthetic.</strong> The tasks, durations and dependencies were invented for this project. They do not come from any manufacturer.</p>
+  <a class="source" href="https://github.com/nataliaberuashvili7-ctrl/aircraft-line-balancing">View the code on GitHub</a>
+</header>
+
+<main>
+  <div class="explorer">
+    <div class="wrap">
+      <fieldset>
+        <legend>Choose a takt time</legend>
+        <p class="hint">Takt time is the hours each station has per aircraft. Shorter means faster production.</p>
+        <div class="choices" id="choices"></div>
+      </fieldset>
+      <noscript><p class="verdict">Turn on JavaScript to compare the plans.</p></noscript>
+
+      <p class="verdict" id="verdict" aria-live="polite"></p>
+
+      <table class="compare">
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col" class="is-rule"><span class="key"></span>Simple rule</th>
+            <th scope="col" class="is-optimised"><span class="key"></span>Optimised</th>
+          </tr>
+        </thead>
+        <tbody id="compare"></tbody>
+      </table>
+
+      <h2 class="chart-title">Work per station</h2>
+      <p class="hint">Each block is one task. Grey is unused time. Select a station to see its tasks.</p>
+      <div class="charts" id="charts"></div>
+
+      <details>
+        <summary>Show all tasks as a table</summary>
+        <div class="charts" id="tables"></div>
+      </details>
+    </div>
+  </div>
+
+  <section class="wrap text">
+    <h2>All eight takt times</h2>
+    <p id="summary"></p>
+    <table class="overview">
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">Takt time</th>
+          <th scope="colgroup" colspan="2" class="group">Stations</th>
+          <th scope="colgroup" colspan="2" class="group">Efficiency</th>
+        </tr>
+        <tr>
+          <th scope="col">Simple rule</th>
+          <th scope="col">Optimised</th>
+          <th scope="col">Simple rule</th>
+          <th scope="col">Optimised</th>
+        </tr>
+      </thead>
+      <tbody id="overview"></tbody>
+    </table>
+  </section>
+
+  <section class="wrap text">
+    <h2>The problem</h2>
+    <p>On an assembly line, every station must finish its work before the aircraft moves on. Some tasks can only start after others: the wings are joined before the engines are installed, for example. The aim is to give each station enough work to stay busy, but never more than the takt time allows.</p>
+    <p>Fewer stations for the same work means less idle time, which is measured as line efficiency:</p>
+    <p class="formula">Line efficiency = total work ÷ (number of stations × takt time)</p>
+  </section>
+
+  <section class="wrap text">
+    <h2>The two methods</h2>
+    <div class="methods">
+      <div>
+        <h3>Simple rule</h3>
+        <p>Fill one station at a time. Always pick the longest task that is ready and still fits. When nothing fits, open the next station.</p>
+      </div>
+      <div>
+        <h3>Optimised</h3>
+        <p>The OR-Tools CP-SAT solver works in two steps:</p>
+        <ol>
+          <li>Find the fewest stations that can do all the work.</li>
+          <li>Keep that number and make the busiest station’s workload as small as possible.</li>
+        </ol>
+      </div>
+    </div>
+    <p>Both methods are written in Python. They do every task once, keep each station within the takt time, and never place a task at an earlier station than one it depends on.</p>
+  </section>
+
+  <section class="wrap text">
+    <h2>Limitations</h2>
+    <ul>
+      <li>Durations are fixed. Real tasks vary, so a station loaded to 100% of takt time would often run late.</li>
+      <li>Each station works on one task at a time. Real aircraft stations run tasks in parallel with several teams.</li>
+      <li>Worker skills, tooling, space and the cost of a station are not included.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">All data on this page is synthetic. <a href="https://github.com/nataliaberuashvili7-ctrl/aircraft-line-balancing">View the code on GitHub</a></div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<!-- Written by line_balancing.py. Do not edit by hand. -->
+<script type="application/json" id="plan-data">
+{"tasks":{"T01":{"name":"Position fuselage sections","hours":6},"T02":{"name":"Join forward and centre fuselage","hours":14},"T03":{"name":"Join centre and aft fuselage","hours":13},"T04":{"name":"Inspect fuselage joints","hours":5},"T05":{"name":"Position wings","hours":7},"T06":{"name":"Join left wing","hours":15},"T07":{"name":"Join right wing","hours":15},"T08":{"name":"Inspect wing joints","hours":6},"T09":{"name":"Install horizontal tail","hours":9},"T10":{"name":"Install vertical tail","hours":8},"T11":{"name":"Install main landing gear","hours":11},"T12":{"name":"Install nose landing gear","hours":6},"T13":{"name":"Route hydraulic lines","hours":12},"T14":{"name":"Route electrical harnesses","hours":16},"T15":{"name":"Install avionics","hours":10},"T16":{"name":"Install flight control surfaces","hours":11},"T17":{"name":"Install engine pylons","hours":8},"T18":{"name":"Install engines","hours":14},"T19":{"name":"Install insulation and cabin lining","hours":13},"T20":{"name":"Install seats and galleys","hours":12},"T21":{"name":"Test hydraulic system","hours":7},"T22":{"name":"Test electrical and avionics","hours":9},"T23":{"name":"Test flight controls","hours":6},"T24":{"name":"Final inspection","hours":5}},"plans":[{"takt":40,"rule":[["T01","T02","T03","T04"],["T09","T10","T05","T06"],["T07","T08","T14"],["T19","T13","T20"],["T11","T16","T15","T17"],["T18","T22","T12","T21"],["T23","T24"]],"optimised":[["T01","T02","T03"],["T04","T05","T06","T10"],["T07","T08","T11"],["T09","T12","T13","T17"],["T14","T16","T21"],["T15","T19","T20"],["T18","T22","T23","T24"]]},{"takt":36,"rule":[["T01","T02","T03"],["T04","T09","T10","T05","T12"],["T06","T07","T08"],["T14","T19"],["T13","T20","T11"],["T16","T15","T17","T21"],["T18","T22","T23","T24"]],"optimised":[["T01","T02","T03"],["T04","T05","T06","T10"],["T07","T08","T09"],["T11","T14","T17"],["T13","T15","T19"],["T18","T20","T22"],["T12","T16","T21","T23","T24"]]},{"takt":32,"rule":[["T01","T02"],["T03","T04","T09"],["T10","T05","T06"],["T07","T08","T11"],["T14","T19"],["T13","T20","T17"],["T18","T16","T12"],["T15","T22","T21","T23"],["T24"]],"optimised":[["T01","T03"],["T02","T04","T05","T12"],["T06","T07"],["T08","T09","T14"],["T10","T13","T15"],["T11","T17","T19"],["T16","T18","T21"],["T20","T22","T23","T24"]]},{"takt":28,"rule":[["T01","T02"],["T03","T04","T09"],["T10","T05","T12"],["T06"],["T07","T08"],["T14","T13"],["T19","T20"],["T11","T16"],["T15","T17","T21"],["T18","T22"],["T23","T24"]],"optimised":[["T01","T02"],["T03","T04","T05"],["T07","T09"],["T06","T10"],["T08","T11","T12"],["T14","T17"],["T13","T19"],["T16","T18"],["T15","T21","T22"],["T20","T23","T24"]]},{"takt":24,"rule":[["T01","T02"],["T03","T04","T12"],["T09","T10","T05"],["T06"],["T07","T08"],["T14","T17"],["T19","T11"],["T18","T15"],["T13","T20"],["T16","T22"],["T21","T23","T24"]],"optimised":[["T01","T02"],["T03","T04"],["T05","T06"],["T07","T10"],["T08","T09","T17"],["T12","T14"],["T13","T16"],["T15","T19"],["T11","T20"],["T18","T22"],["T21","T23","T24"]]},{"takt":20,"rule":[["T01","T02"],["T03","T04"],["T09","T10"],["T05","T12"],["T06"],["T07"],["T08","T13"],["T14"],["T19"],["T20","T17"],["T11"],["T18"],["T16","T21"],["T15","T22"],["T23","T24"]],"optimised":[["T01","T03"],["T02","T04"],["T05","T09"],["T06"],["T07"],["T08","T11"],["T14"],["T10","T15"],["T12","T13"],["T16","T17"],["T18"],["T21","T22"],["T19","T23"],["T20","T24"]]},{"takt":18,"rule":[["T01"],["T02"],["T03","T04"],["T09","T10"],["T05","T12"],["T06"],["T07"],["T08","T13"],["T14"],["T19"],["T20"],["T11"],["T16","T21"],["T15","T17"],["T18"],["T22","T23"],["T24"]],"optimised":[["T01"],["T02"],["T03","T04"],["T05","T12"],["T06"],["T09","T10"],["T07"],["T08","T11"],["T14"],["T19"],["T15","T17"],["T18"],["T13"],["T16","T21"],["T22","T23"],["T20","T24"]]},{"takt":16,"rule":[["T01"],["T02"],["T03"],["T04","T09"],["T10","T05"],["T06"],["T07"],["T08","T17"],["T14"],["T19"],["T13"],["T20"],["T11"],["T18"],["T16"],["T15","T12"],["T22","T21"],["T23","T24"]],"optimised":[["T01"],["T03"],["T02"],["T04","T09"],["T05","T10"],["T07"],["T06"],["T08","T17"],["T13"],["T11"],["T18"],["T14"],["T19"],["T20"],["T12","T15"],["T16"],["T21","T22"],["T23","T24"]]}]}
+</script>
+
+<script>
+"use strict";
+const { tasks, plans } = JSON.parse(document.getElementById("plan-data").textContent);
+const METHODS = [["rule", "Simple rule"], ["optimised", "Optimised"]];
+const START_TAKT = 32;
+const $ = (id) => document.getElementById(id);
+const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
+const totalHours = sum(Object.values(tasks).map((t) => t.hours));
+const stationsText = (n) => `${n} station${n === 1 ? "" : "s"}`;
+
+// Create an element with properties and children. Text is never parsed as HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function measure(stations, takt) {
+  const loads = stations.map((ids) => sum(ids.map((id) => tasks[id].hours)));
+  return {
+    loads,
+    count: stations.length,
+    peak: Math.max(...loads),
+    efficiency: (100 * totalHours / (stations.length * takt)).toFixed(1) + "%",
+  };
+}
+
+const results = plans.map((plan) => ({
+  ...plan,
+  stats: { rule: measure(plan.rule, plan.takt), optimised: measure(plan.optimised, plan.takt) },
+}));
+
+function verdict({ takt, stats: { rule, optimised } }) {
+  const saved = rule.count - optimised.count;
+  const start = `At a takt time of ${takt} hours, `;
+  if (saved > 0) {
+    return `${start}optimisation needs ${stationsText(optimised.count)} instead of ${rule.count}.`;
+  }
+  if (optimised.peak < rule.peak) {
+    return `${start}both plans need ${stationsText(rule.count)}, but the optimised plan’s busiest station has ${optimised.peak} hours of work instead of ${rule.peak}.`;
+  }
+  return `${start}the simple rule already does as well as the optimised plan: ${stationsText(rule.count)}.`;
+}
+
+/* Tooltip */
+const tip = $("tip");
+let active = null;
+
+function hideTip() {
+  if (active) active.classList.remove("on");
+  active = null;
+  tip.hidden = true;
+}
+
+function showTip(row, title, ids) {
+  hideTip();
+  active = row;
+  row.classList.add("on");
+  tip.replaceChildren(
+    el("strong", { textContent: title }),
+    el("ul", {}, ...ids.map((id) => el("li", {},
+      el("span", { textContent: tasks[id].name }),
+      el("span", { textContent: `${tasks[id].hours} h` })))));
+  tip.hidden = false;
+  const box = row.getBoundingClientRect();
+  const width = document.documentElement.clientWidth;
+  const left = Math.max(12, Math.min(box.left + 44, width - tip.offsetWidth - 12));
+  const below = box.bottom + 6;
+  const fits = below + tip.offsetHeight <= innerHeight;
+  tip.style.left = `${left + scrollX}px`;
+  tip.style.top = `${(fits ? below : box.top - tip.offsetHeight - 6) + scrollY}px`;
+}
+
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".station")) hideTip(); });
+
+function stationRow(ids, index, load, takt) {
+  const title = `Station ${index + 1}: ${load} of ${takt} hours`;
+  const bar = el("span", { className: "bar" }, ...ids.map((id) => {
+    const block = el("i");
+    block.style.width = `${100 * tasks[id].hours / takt}%`;
+    return block;
+  }));
+  const row = el("button", { type: "button", className: "station" },
+    el("span", { textContent: `S${index + 1}` }), bar, el("span", { textContent: `${load} h` }));
+  row.setAttribute("aria-label",
+    `${title}. ${ids.map((id) => `${tasks[id].name}, ${tasks[id].hours} hours`).join("; ")}`);
+  const show = () => showTip(row, title, ids);
+  row.addEventListener("pointerenter", show);
+  row.addEventListener("focus", show);
+  row.addEventListener("click", show);
+  row.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hideTip(); });
+  row.addEventListener("blur", hideTip);
+  return el("li", {}, row);
+}
+
+function chart(result, key, name) {
+  const { takt } = result;
+  const { loads, count } = result.stats[key];
+  return el("div", { className: `is-${key}` },
+    el("h3", {}, el("span", { className: "key" }), `${name}: ${stationsText(count)}`),
+    el("div", { className: "axis" },
+      el("span", {}, el("b", { textContent: "0 h" }), el("b", { textContent: `Takt time ${takt} h` }))),
+    el("ol", { className: "stations" },
+      ...result[key].map((ids, i) => stationRow(ids, i, loads[i], takt))));
+}
+
+function headerRow(...labels) {
+  return el("thead", {}, el("tr", {}, ...labels.map((l) => el("th", { scope: "col", textContent: l }))));
+}
+
+function taskTable(result, key, name) {
+  return el("div", {}, el("table", {},
+    el("caption", { textContent: name }),
+    headerRow("Station", "Tasks", "Hours"),
+    el("tbody", {}, ...result[key].map((ids, i) => el("tr", {},
+      el("th", { scope: "row", textContent: `S${i + 1}` }),
+      el("td", { textContent: ids.map((id) => `${tasks[id].name} (${tasks[id].hours})`).join(", ") }),
+      el("td", { textContent: result.stats[key].loads[i] }))))));
+}
+
+function show(takt) {
+  const result = results.find((r) => r.takt === takt);
+  const { rule, optimised } = result.stats;
+  hideTip();
+  $("verdict").textContent = verdict(result);
+  $("compare").replaceChildren(...[
+    ["Stations", rule.count, optimised.count],
+    ["Line efficiency", rule.efficiency, optimised.efficiency],
+    ["Busiest station", `${rule.peak} h`, `${optimised.peak} h`],
+  ].map(([label, a, b]) => el("tr", {},
+    el("th", { scope: "row", textContent: label }), el("td", { textContent: a }), el("td", { textContent: b }))));
+  $("charts").replaceChildren(...METHODS.map(([key, name]) => chart(result, key, name)));
+  $("tables").replaceChildren(...METHODS.map(([key, name]) => taskTable(result, key, name)));
+  for (const row of $("overview").rows) row.classList.toggle("on", Number(row.dataset.takt) === takt);
+}
+
+/* Build the parts that do not change, then show the starting takt time. */
+$("choices").append(...results.map(({ takt }) => {
+  const input = el("input", { type: "radio", name: "takt", value: takt, checked: takt === START_TAKT });
+  input.setAttribute("aria-label", `${takt} hours`);
+  input.addEventListener("change", () => show(takt));
+  return el("label", {}, input, el("span", { textContent: `${takt} h` }));
+}));
+
+$("overview").append(...results.map(({ takt, stats }) => {
+  const row = el("tr", {},
+    el("th", { scope: "row", textContent: `${takt} h` }),
+    ...[stats.rule.count, stats.optimised.count, stats.rule.efficiency, stats.optimised.efficiency]
+      .map((value) => el("td", { textContent: value })));
+  row.dataset.takt = takt;
+  return row;
+}));
+
+const better = results.filter((r) => r.stats.optimised.count < r.stats.rule.count).length;
+$("summary").textContent = `Optimisation needs fewer stations at ${better} of the ${results.length} takt times. `
+  + "At the others, the simple rule already finds the minimum number.";
+
+show(START_TAKT);
+</script>
+</body>
+</html>

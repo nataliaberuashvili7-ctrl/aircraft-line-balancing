@@ -1,3 +1,6 @@
+import json
+import re
+
 import pytest
 
 from line_balancing import (
@@ -21,6 +24,21 @@ def test_optimum_is_never_worse_than_rule(takt):
     rule = longest_task_first(HOURS, PREDS, takt)
     best = optimise(HOURS, PREDS, takt)
     assert max(best.values()) <= max(rule.values())
+
+
+def test_web_page_shows_the_exported_plans():
+    exported = json.loads((ROOT / "results" / "station_plans.json").read_text("utf-8"))
+    page = (ROOT / "index.html").read_text("utf-8")
+    block = re.search(r'id="plan-data">(.*?)</script>', page, re.DOTALL)[1]
+    assert json.loads(block) == exported
+    assert [p["takt"] for p in exported["plans"]] == TAKT_TIMES
+    assert {t: v["hours"] for t, v in exported["tasks"].items()} == HOURS
+    for entry in exported["plans"]:
+        for method in ("rule", "optimised"):
+            plan = {t: s for s, tasks in enumerate(entry[method], 1) for t in tasks}
+            assert sorted(sum(entry[method], [])) == sorted(HOURS)
+            assert max(station_loads(plan, HOURS)) <= entry["takt"]
+            assert all(plan[p] <= plan[t] for t in HOURS for p in PREDS[t])
 
 
 def test_small_case_with_known_answer():

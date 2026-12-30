@@ -59,6 +59,12 @@ pytest
 
 The tasks are in `data/tasks.csv`. Tables and charts are written to `results/`.
 
+## Web page
+
+Open `index.html` in a browser to compare the two plans at each takt time. It
+needs no server or build step. Running `line_balancing.py` refreshes the data
+inside the page.
+
 ## Limitations
 
 - Durations are fixed. Real tasks vary, so a station loaded to 100% of takt time

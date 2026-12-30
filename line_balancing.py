@@ -6,7 +6,9 @@ Assign every task to a station so that
   * as few stations as possible are used.
 """
 
+import json
 import math
+import re
 from pathlib import Path
 
 import matplotlib
@@ -120,11 +122,17 @@ def efficiency(plan, hours, takt):
     return sum(hours.values()) / (max(plan.values()) * takt)
 
 
-def compare_takt_times(hours, preds):
+def plan_all_takt_times(hours, preds):
+    """Return {takt: (simple rule plan, optimised plan)}."""
+    return {
+        takt: (longest_task_first(hours, preds, takt), optimise(hours, preds, takt))
+        for takt in TAKT_TIMES
+    }
+
+
+def compare_takt_times(plans, hours):
     rows = []
-    for takt in TAKT_TIMES:
-        rule = longest_task_first(hours, preds, takt)
-        best = optimise(hours, preds, takt)
+    for takt, (rule, best) in plans.items():
         rows.append({
             "takt_hours": takt,
             "minimum_possible": math.ceil(sum(hours.values()) / takt),
@@ -136,6 +144,37 @@ def compare_takt_times(hours, preds):
             "optimal_peak_hours": max(station_loads(best, hours)),
         })
     return pd.DataFrame(rows)
+
+
+def tasks_by_station(plan):
+    """Return one list of tasks per station, in station order."""
+    stations = [[] for _ in range(max(plan.values()))]
+    for task, station in plan.items():
+        stations[station - 1].append(task)
+    return stations
+
+
+def export_plans(plans, tasks_path, json_path, page_path):
+    """Save every station plan as JSON and refresh the copy inside the web page."""
+    table = pd.read_csv(tasks_path, keep_default_na=False)
+    text = json.dumps({
+        "tasks": {row.task: {"name": row.name, "hours": int(row.hours)}
+                  for row in table.itertuples()},
+        "plans": [{"takt": takt,
+                   "rule": tasks_by_station(rule),
+                   "optimised": tasks_by_station(best)}
+                  for takt, (rule, best) in plans.items()],
+    }, separators=(",", ":")).replace("<", "\\u003c")  # safe inside <script>
+    json_path.write_text(text + "\n", encoding="utf-8")
+
+    if page_path.exists():
+        page, found = re.subn(
+            r'(<script type="application/json" id="plan-data">).*?(</script>)',
+            lambda m: f"{m[1]}\n{text}\n{m[2]}",
+            page_path.read_text(encoding="utf-8"), flags=re.DOTALL)
+        if found != 1:
+            raise ValueError(f"Expected one plan-data block in {page_path.name}.")
+        page_path.write_text(page, encoding="utf-8")
 
 
 def tidy(ax):
@@ -191,11 +230,13 @@ def plot_takt(results, path):
 def main():
     out = ROOT / "results"
     out.mkdir(exist_ok=True)
-    hours, preds = load_tasks(ROOT / "data" / "tasks.csv")
+    tasks_path = ROOT / "data" / "tasks.csv"
+    hours, preds = load_tasks(tasks_path)
 
-    rule = longest_task_first(hours, preds, BASE_TAKT)
-    best = optimise(hours, preds, BASE_TAKT)
-    results = compare_takt_times(hours, preds)
+    plans = plan_all_takt_times(hours, preds)
+    rule, best = plans[BASE_TAKT]
+    results = compare_takt_times(plans, hours)
+    export_plans(plans, tasks_path, out / "station_plans.json", ROOT / "index.html")
 
     pd.DataFrame({
         "task": list(hours),
